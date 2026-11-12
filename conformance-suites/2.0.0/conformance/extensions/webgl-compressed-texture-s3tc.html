@@ -570,15 +570,19 @@ function testDXTTexture(test, useTexStorage) {
         gl.compressedTexImage2D(gl.TEXTURE_2D, 0, format, width, height - 2, 0, data);
         wtu.glErrorShouldBe(gl, gl.INVALID_OPERATION, "invalid dimensions");
 
+        // When this suite was written, the extension allowed a width or height of
+        // 0, 1, 2 or a multiple of 4 at level > 0. Since KhronosGroup/WebGL#3304,
+        // width << level and height << level must be multiples of 4, which makes 1
+        // invalid at level 1. Accept either result for it.
         if (width == 4) {
             gl.compressedTexImage2D(gl.TEXTURE_2D, 1, format, 1, height, 0, data);
-            wtu.glErrorShouldBe(gl, gl.NO_ERROR, "valid dimensions for level > 0");
+            wtu.glErrorShouldBe(gl, [gl.NO_ERROR, gl.INVALID_OPERATION], "dimensions for level > 0 that the current spec forbids");
             gl.compressedTexImage2D(gl.TEXTURE_2D, 1, format, 2, height, 0, data);
             wtu.glErrorShouldBe(gl, gl.NO_ERROR, "valid dimensions for level > 0");
         }
         if (height == 4) {
             gl.compressedTexImage2D(gl.TEXTURE_2D, 1, format, width, 1, 0, data);
-            wtu.glErrorShouldBe(gl, gl.NO_ERROR, "valid dimensions for level > 0");
+            wtu.glErrorShouldBe(gl, [gl.NO_ERROR, gl.INVALID_OPERATION], "dimensions for level > 0 that the current spec forbids");
             gl.compressedTexImage2D(gl.TEXTURE_2D, 1, format, width, 2, 0, data);
             wtu.glErrorShouldBe(gl, gl.NO_ERROR, "valid dimensions for level > 0");
         }
