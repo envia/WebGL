@@ -57,7 +57,7 @@ var wtu = WebGLTestUtils;
 var defaultImgUrl = "https://get.webgl.org/conformance-resources/thunderbird-logo-64x64.png";
 var localImgUrl = "../../../resources/thunderbird-logo-64x64.png";
 
-Tests.autoinit = false; // Prevents the test from running until the image is loaded
+Tests.autoinit = false; // Start the tests once both images are ready.
 
 Tests.startUnit = function () {
     var canvas = document.getElementById('gl');
@@ -134,12 +134,18 @@ Tests.endUnit = function(gl) {
 };
 
 (async function() {
-    const img = document.getElementById('i2');
+    const image = document.getElementById('i');
+    const crossOriginImage = document.getElementById('i2');
     try {
-        await wtu.awaitOrTimeout(wtu.loadCrossOriginImage(img, defaultImgUrl, localImgUrl));
+        await wtu.awaitOrTimeout(Promise.all([
+            image.decode(),
+            wtu.loadCrossOriginImage(crossOriginImage, defaultImgUrl, localImgUrl),
+        ]));
     } catch (e) {
-        testFailed(`Image setup failed (${e}).`);
-        finishTest();
+        const message = `Image setup failed (${e}).`;
+        log(message);
+        reportTestResultsToHarness(false, message);
+        notifyFinishedToHarness();
         return;
     }
     initTests();
