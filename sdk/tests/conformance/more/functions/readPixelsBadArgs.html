@@ -103,8 +103,10 @@ Tests.endUnit = function(gl) {
   try {
     await wtu.awaitOrTimeout(wtu.loadCrossOriginImage(img, defaultImgUrl, localImgUrl));
   } catch (e) {
-    testFailed(`Image setup failed (${e}).`);
-    finishTest();
+    const message = `Image setup failed (${e}).`;
+    log(message);
+    reportTestResultsToHarness(false, message);
+    notifyFinishedToHarness();
     return;
   }
   initTests();
