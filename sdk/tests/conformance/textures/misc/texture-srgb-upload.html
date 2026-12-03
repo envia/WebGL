@@ -57,14 +57,11 @@ evcxyTv6VcsFqLJ5W5INE4AAAAAGN4E3vgaWsaGceNeWlTmlA/W7BnrSNUEx9X/o/hlK8PPDCgN5Kpw\
 YyB4E3vgaWsaGceNeWjppQzBaWtIcWVNbYO5ARh7kHkq6WBosnlbkfoAHFO7a5G7j7OBALeK94EB8YI\
 BjfCBAw==';
 
-function invoke(fn) { return fn(); }
-
-invoke(async () => {
+async function runTest() {
     const video = document.createElement("video");
     video.src = DATA_URL_FOR_720p_png_bt709_bt709_tv_yuv420p_vp9_webm;
     if (!video.canPlayType('video/webm')) {
         debug('Browser can not play webm videos. Skipping test.');
-        finishTest();
         return;
     }
 
@@ -75,12 +72,30 @@ invoke(async () => {
         await wtu.waitVideoUploadable(video);
     } catch (e) {
         debug('Browser could not play this specific video. Skipping test.');
-        finishTest();
         return;
     }
 
-    function renderTex(canvas, fn_tex_image) {
-        const gl = canvas.gl = wtu.create3DContext(canvas);
+    const webgl1SrgbFormats = {
+        SRGB8: 'SRGB_EXT',
+        SRGB8_ALPHA8: 'SRGB_ALPHA_EXT',
+    };
+
+    function renderTex(canvas, internalformat_name, unpackformat, fn_tex_image) {
+        const gl = wtu.create3DContext(canvas);
+        let internalformat = gl[internalformat_name];
+        const extensionFormat = webgl1SrgbFormats[internalformat_name];
+        if (!wtu.isWebGL2(gl) && extensionFormat) {
+            const ext = gl.getExtension('EXT_sRGB');
+            if (!ext) {
+                const msg = `Skipping ${canvas.id}: EXT_sRGB is not supported.`;
+                debug(msg);
+                reportSkippedTestResultsToHarness(true, msg);
+                return;
+            }
+            internalformat = ext[extensionFormat];
+            unpackformat = internalformat; // Must match in WebGL 1.
+        }
+        canvas.gl = gl;
 
         const vs = `
 attribute float a_VertexID;
@@ -130,7 +145,7 @@ void main() {
 
         const draw = function() {
             //requestAnimationFrame(draw);
-            fn_tex_image(gl);
+            fn_tex_image(gl, internalformat, unpackformat);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         };
         draw();
@@ -138,47 +153,17 @@ void main() {
         if (gl.getError()) throw 'Error during drawing';
     }
 
-    const GL = WebGL2RenderingContext;
+    const GL = WebGLRenderingContext;
     const COLOR_DATA = new Uint8Array([127, 127, 127, 255]);
 
-    function internalformat_webgl1or2(gl, internalformat_name) {
-        let internalformat = gl[internalformat_name];
-        if (!internalformat) {
-            const ext = gl.getExtension('EXT_srgb');
-            if (!ext) {
-                testPassed('EXT_srgb not supported. (ok!)');
-                return;
-            }
-            switch (internalformat_name) {
-            case 'SRGB8':
-                internalformat = ext.SRGB_EXT;
-                break;
-            case 'SRGB8_ALPHA8':
-                internalformat = ext.SRGB_ALPHA_EXT;
-                break;
-            default:
-                throw internalformat_name;
-            }
-        }
-        return internalformat;
-    }
-
     function begin(e_video, e_color, internalformat_name, unpackformat) {
-        renderTex(e_video, gl => {
-            const internalformat = internalformat_webgl1or2(gl, internalformat_name);
-            if (!gl.SRGB8) {
-                unpackformat = internalformat; // Must match in webgl1.
-            }
+        renderTex(e_video, internalformat_name, unpackformat, (gl, internalformat, format) => {
             gl.texImage2D(GL.TEXTURE_2D, 0, internalformat,
-                unpackformat, GL.UNSIGNED_BYTE, video);
+                format, GL.UNSIGNED_BYTE, video);
         });
-        renderTex(e_color, gl => {
-            const internalformat = internalformat_webgl1or2(gl, internalformat_name);
-            if (!gl.SRGB8) {
-                unpackformat = internalformat; // Must match in webgl1.
-            }
+        renderTex(e_color, internalformat_name, unpackformat, (gl, internalformat, format) => {
             gl.texImage2D(GL.TEXTURE_2D, 0, internalformat, 1, 1, 0,
-                unpackformat, GL.UNSIGNED_BYTE, COLOR_DATA);
+                format, GL.UNSIGNED_BYTE, COLOR_DATA);
         });
     }
 
@@ -197,6 +182,7 @@ void main() {
         y: e_rgba.height/2 + 1,
     };
     const fn_test = (canvas, coord, data) => {
+        if (!canvas.gl) return;
         wtu.checkCanvasRect(canvas.gl, coord.x, coord.y, 1, 1, data,
             `${canvas.id} @${JSON.stringify(coord)}`);
     }
@@ -215,9 +201,9 @@ void main() {
     debug('e_srgb8_alpha8');
     fn_test(e_srgb8_alpha8_color, GREY50_COLOR_COORD, [0x36, 0x36, 0x36, 0xff]);
     fn_test(e_srgb8_alpha8, GREY50_TEX_COORD, [0x36, 0x36, 0x36, 0xff]);
+}
 
-    finishTest();
-});
+runTest().catch(error => testFailed(String(error))).finally(finishTest);
 
 /*
 async function blobToDataURL(blob) {
