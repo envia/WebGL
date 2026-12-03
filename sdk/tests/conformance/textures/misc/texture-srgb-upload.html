@@ -181,26 +181,29 @@ void main() {
         x: e_rgba.width/2 + 1,
         y: e_rgba.height/2 + 1,
     };
-    const fn_test = (canvas, coord, data) => {
+    // The video's limited-range Y=125 gray expands to about 126.92 in 8-bit RGB.
+    // Allow one code value for conversion rounding. The video is opaque.
+    const VIDEO_RGB_TOLERANCE = [1, 1, 1, 0];
+    const fn_test = (canvas, coord, data, tolerance = 0) => {
         if (!canvas.gl) return;
         wtu.checkCanvasRect(canvas.gl, coord.x, coord.y, 1, 1, data,
-            `${canvas.id} @${JSON.stringify(coord)}`);
+            `${canvas.id} @${JSON.stringify(coord)}`, tolerance);
     }
 
     debug('');
     debug('e_rgba');
     fn_test(e_rgba_color, GREY50_COLOR_COORD, [0x7f, 0x7f, 0x7f, 0xff]);
-    fn_test(e_rgba, GREY50_TEX_COORD, [0x7f, 0x7f, 0x7f, 0xff]);
+    fn_test(e_rgba, GREY50_TEX_COORD, [0x7f, 0x7f, 0x7f, 0xff], VIDEO_RGB_TOLERANCE);
 
     debug('');
     debug('e_srgb8');
     fn_test(e_srgb8_color, GREY50_COLOR_COORD, [0x36, 0x36, 0x36, 0xff]);
-    fn_test(e_srgb8, GREY50_TEX_COORD, [0x36, 0x36, 0x36, 0xff]);
+    fn_test(e_srgb8, GREY50_TEX_COORD, [0x36, 0x36, 0x36, 0xff], VIDEO_RGB_TOLERANCE);
 
     debug('');
     debug('e_srgb8_alpha8');
     fn_test(e_srgb8_alpha8_color, GREY50_COLOR_COORD, [0x36, 0x36, 0x36, 0xff]);
-    fn_test(e_srgb8_alpha8, GREY50_TEX_COORD, [0x36, 0x36, 0x36, 0xff]);
+    fn_test(e_srgb8_alpha8, GREY50_TEX_COORD, [0x36, 0x36, 0x36, 0xff], VIDEO_RGB_TOLERANCE);
 }
 
 runTest().catch(error => testFailed(String(error))).finally(finishTest);
