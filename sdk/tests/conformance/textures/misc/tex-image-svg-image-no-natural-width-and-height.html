@@ -55,13 +55,10 @@ function testWidthHeightNotSet(image, variant) {
   debug(`${variant} (HTMLImageElement.width/height not set)`);
 
   makeTexture(image, variant);
-  while (gl.getError()) {}
+  wtu.glErrorShouldBe(gl, gl.NO_ERROR, "should be no error from " + variant);
 
-  // Try to change the texture. This should fail because dimensions should have
-  // been specified as 0x0.
-  const buf = new Uint8Array(4);
-  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-  wtu.glErrorShouldBe(gl, gl.INVALID_VALUE, "texture size should be 0x0");
+  // HTML sizes an image without natural dimensions by its default object size.
+  wtu.checkTextureSize(gl, image.width, image.height);
 }
 
 const SVG_IMAGE = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
